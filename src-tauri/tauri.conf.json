@@ -15,9 +15,10 @@
       {
         "title": "VRChat Image Manager - 設定",
         "width": 700,
-        "height": 550,
+        "height": 670,
         "visible": false,
         "resizable": false,
+        "maximizable": false,
         "center": true
       }
     ],
@@ -34,6 +35,15 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDREOTAyRTk3NjczRUY0QUMKUldTczlENW5seTZRVFpDeVY4UWROVENTL1MwY3B0QW5kWSs0b2FWN3Q0SGd3VG1MUktRdjBTSHQK",
+      "endpoints": [
+        "https://github.com/{{owner}}/{{repo}}/releases/latest/download/latest.json"
+      ]
+    }
   }
 }
