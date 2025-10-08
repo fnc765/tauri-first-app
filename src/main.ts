@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { check } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
 
 interface Settings {
   vrchatFolder: string;
@@ -16,6 +18,7 @@ let checkUpdatesCheckbox: HTMLInputElement;
 let saveBtn: HTMLButtonElement;
 let closeBtn: HTMLButtonElement;
 let resetBtn: HTMLButtonElement;
+let checkUpdateBtn: HTMLButtonElement;
 
 // 設定の読み込み
 async function loadSettings(): Promise<void> {
@@ -87,16 +90,15 @@ function showToast(message: string, isError: boolean = false): void {
   toast.textContent = message;
 
   if (isError) {
-    toast.style.borderLeft = "4px solid var(--color-danger)";
+    toast.style.borderTop = "4px solid var(--color-danger)";
   } else {
-    toast.style.borderLeft = "4px solid var(--color-success)";
+    toast.style.borderTop = "4px solid var(--color-success)";
   }
 
   document.body.appendChild(toast);
 
   setTimeout(() => {
-    toast.style.opacity = "0";
-    toast.style.transform = "translateX(400px)";
+    toast.style.animation = "slideUp 0.3s ease forwards";
     setTimeout(() => toast.remove(), 300);
   }, 3000);
 }
@@ -105,6 +107,56 @@ function showToast(message: string, isError: boolean = false): void {
 async function closeWindow(): Promise<void> {
   const window = getCurrentWindow();
   await window.hide();
+}
+
+// 更新チェック
+async function checkForUpdates(): Promise<void> {
+  try {
+    checkUpdateBtn.disabled = true;
+    checkUpdateBtn.textContent = "チェック中...";
+
+    const update = await check();
+
+    if (update?.available) {
+      const shouldUpdate = confirm(
+        `新しいバージョン ${update.version} が利用可能です。\n` +
+        `現在のバージョン: ${update.currentVersion}\n\n` +
+        `今すぐダウンロードしてインストールしますか？`
+      );
+
+      if (shouldUpdate) {
+        checkUpdateBtn.textContent = "ダウンロード中...";
+
+        await update.downloadAndInstall((event) => {
+          switch (event.event) {
+            case "Started":
+              console.log(`ダウンロード開始: ${event.data.contentLength} bytes`);
+              break;
+            case "Progress":
+              const percent = (event.data.chunkLength / (event.data.contentLength || 1)) * 100;
+              checkUpdateBtn.textContent = `ダウンロード中... ${percent.toFixed(0)}%`;
+              break;
+            case "Finished":
+              console.log("ダウンロード完了");
+              break;
+          }
+        });
+
+        showToast("更新をインストールしました。アプリを再起動します...");
+        setTimeout(async () => {
+          await relaunch();
+        }, 1500);
+      }
+    } else {
+      showToast("最新バージョンを使用しています");
+    }
+  } catch (error) {
+    console.error("更新チェックに失敗しました:", error);
+    showToast("更新チェックに失敗しました", true);
+  } finally {
+    checkUpdateBtn.disabled = false;
+    checkUpdateBtn.textContent = "更新を確認";
+  }
 }
 
 // 初期化
@@ -117,12 +169,17 @@ window.addEventListener("DOMContentLoaded", () => {
   saveBtn = document.querySelector("#save-btn")!;
   closeBtn = document.querySelector("#close-btn")!;
   resetBtn = document.querySelector("#reset-btn")!;
+  checkUpdateBtn = document.querySelector("#check-update-btn")!;
 
   // イベントリスナーの設定
   selectFolderBtn.addEventListener("click", selectFolder);
   saveBtn.addEventListener("click", saveSettings);
   closeBtn.addEventListener("click", closeWindow);
   resetBtn.addEventListener("click", resetSettings);
+  checkUpdateBtn.addEventListener("click", checkForUpdates);
+
+  // 右クリックメニューを無効化
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // 設定の読み込み
   loadSettings();
