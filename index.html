@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VRChat Image Manager - 設定</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <div class="settings-container">
+      <header class="settings-header">
+        <h1>設定</h1>
+        <p class="app-version">Version 0.1.0</p>
+      </header>
+
+      <main class="settings-content">
+        <!-- VRChat画像フォルダ設定 -->
+        <section class="setting-section">
+          <div class="setting-label">
+            <label for="vrchat-folder">VRChat画像フォルダ</label>
+            <p class="setting-description">VRChatのスクリーンショットが保存されるフォルダを選択してください</p>
+          </div>
+          <div class="setting-input">
+            <input
+              type="text"
+              id="vrchat-folder"
+              readonly
+              placeholder="フォルダが選択されていません"
+            />
+            <button id="select-folder-btn" class="btn-secondary">参照</button>
+          </div>
+        </section>
+
+        <div class="divider"></div>
+
+        <!-- 自動起動設定 -->
+        <section class="setting-section">
+          <div class="setting-label">
+            <label for="auto-start">PC起動時に自動起動</label>
+            <p class="setting-description">Windowsの起動時に自動的にこのアプリを起動します</p>
+          </div>
+          <div class="setting-input">
+            <label class="toggle-switch">
+              <input type="checkbox" id="auto-start" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </section>
+
+        <div class="divider"></div>
+
+        <!-- アップデート確認設定 -->
+        <section class="setting-section">
+          <div class="setting-label">
+            <label for="check-updates">起動時にアップデートを確認</label>
+            <p class="setting-description">アプリ起動時に新しいバージョンが利用可能か確認します</p>
+          </div>
+          <div class="setting-input">
+            <label class="toggle-switch">
+              <input type="checkbox" id="check-updates" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </section>
+      </main>
+
+      <footer class="settings-footer">
+        <button id="reset-btn" class="btn-text">設定をリセット</button>
+        <div class="footer-actions">
+          <button id="close-btn" class="btn-secondary">閉じる</button>
+          <button id="save-btn" class="btn-primary">保存</button>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>
