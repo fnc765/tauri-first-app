@@ -130,11 +130,11 @@ async function checkForUpdates(): Promise<void> {
         await update.downloadAndInstall((event) => {
           switch (event.event) {
             case "Started":
-              console.log(`ダウンロード開始: ${event.data.contentLength} bytes`);
+              console.log(`ダウンロード開始`);
+              checkUpdateBtn.textContent = `ダウンロード中...`;
               break;
             case "Progress":
-              const percent = (event.data.chunkLength / (event.data.contentLength || 1)) * 100;
-              checkUpdateBtn.textContent = `ダウンロード中... ${percent.toFixed(0)}%`;
+              console.log(`ダウンロード進行中: ${event.data.chunkLength} bytes`);
               break;
             case "Finished":
               console.log("ダウンロード完了");
