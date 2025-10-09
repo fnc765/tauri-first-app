@@ -29,28 +29,34 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install
 
-      - uses: tauri-apps/tauri-action@v0
-        id: tauri_build
+      - name: Build Tauri app
+        run: pnpm tauri build
+
+      - name: Create GitHub Release
+        id: create_release
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $releaseNotes = @"
+          ## 変更内容
+          このリリースの変更内容については[CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)を参照してください。
+
+          ## インストール方法
+          ``tauri-first-app-$version-x86_64-pc-windows-msvc.zip`` をダウンロードして解凍し、``tauri-first-app.exe`` を実行してください。
+
+          **ポータブル版**のため、インストール不要で任意の場所で実行できます。自動更新にも対応しています。
+
+          ## 注意事項
+          初回起動時に[WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)が必要です（Windows 11では標準インストール済み）。
+
+          ---
+          **完全な変更履歴**: https://github.com/${{ github.repository }}/compare/${{ github.ref_name }}
+          "@
+          gh release create ${{ github.ref_name }} `
+            --title "VRChat Image Manager v$version" `
+            --notes $releaseNotes `
+            --draft
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'VRChat Image Manager v__VERSION__'
-          releaseBody: |
-            ## 変更内容
-            このリリースの変更内容については[CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)を参照してください。
-
-            ## インストール方法
-            - **ポータブル版**: `tauri-first-app-__VERSION__-x86_64-pc-windows-msvc.zip` をダウンロードして解凍し、`tauri-first-app.exe` を実行してください（自動更新対応）
-            - **インストーラー版**: `.msi` ファイルをダウンロードしてインストールしてください
-
-            ## 注意事項
-            初回起動時に[WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)が必要です（Windows 11では標準インストール済み）。
-
-            ---
-            **完全な変更履歴**: https://github.com/${{ github.repository }}/compare/${{ github.ref_name }}
-          releaseDraft: true
-          prerelease: false
 
       - name: Create portable ZIP
         run: |
