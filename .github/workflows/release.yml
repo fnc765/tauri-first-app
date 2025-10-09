@@ -30,9 +30,9 @@ jobs:
         run: pnpm install
 
       - uses: tauri-apps/tauri-action@v0
+        id: tauri_build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'VRChat Image Manager v__VERSION__'
@@ -41,9 +41,24 @@ jobs:
             このリリースの変更内容については[CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)を参照してください。
 
             ## インストール方法
-            `.msi` ファイルをダウンロードしてインストールしてください。
+            - **ポータブル版**: `tauri-first-app-portable.zip` をダウンロードして解凍し、`tauri-first-app.exe` を実行してください
+            - **インストーラー版**: `.msi` ファイルをダウンロードしてインストールしてください
+
+            ## 注意事項
+            初回起動時に[WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)が必要です（Windows 11では標準インストール済み）。
 
             ---
             **完全な変更履歴**: https://github.com/${{ github.repository }}/compare/${{ github.ref_name }}
           releaseDraft: true
           prerelease: false
+
+      - name: Create portable ZIP
+        run: |
+          cd src-tauri/target/release
+          Compress-Archive -Path tauri-first-app.exe -DestinationPath ../../../tauri-first-app-portable.zip -Force
+
+      - name: Upload portable ZIP to release
+        run: |
+          gh release upload ${{ github.ref_name }} tauri-first-app-portable.zip --clobber
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

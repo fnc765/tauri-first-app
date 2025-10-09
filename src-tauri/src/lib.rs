@@ -6,6 +6,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
 use tauri_plugin_store::StoreExt;
+use self_update::cargo_crate_version;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -89,10 +90,50 @@ async fn reset_settings(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// アップデート確認
+#[tauri::command]
+async fn check_update() -> Result<Option<String>, String> {
+    let current_version = cargo_crate_version!();
+
+    let releases = self_update::backends::github::ReleaseList::configure()
+        .repo_owner("fnc765")
+        .repo_name("tauri-first-app")
+        .build()
+        .map_err(|e| format!("Failed to configure release list: {}", e))?
+        .fetch()
+        .map_err(|e| format!("Failed to fetch releases: {}", e))?;
+
+    if let Some(latest) = releases.first() {
+        let latest_version = latest.version.trim_start_matches('v');
+        if latest_version != current_version {
+            return Ok(Some(latest_version.to_string()));
+        }
+    }
+
+    Ok(None)
+}
+
+// アップデートのダウンロードとインストール
+#[tauri::command]
+async fn download_and_install_update() -> Result<(), String> {
+    let status = self_update::backends::github::Update::configure()
+        .repo_owner("fnc765")
+        .repo_name("tauri-first-app")
+        .bin_name("tauri-first-app.exe")
+        .current_version(cargo_crate_version!())
+        .build()
+        .map_err(|e| format!("Failed to configure updater: {}", e))?
+        .update()
+        .map_err(|e| format!("Failed to update: {}", e))?;
+
+    println!("Updated to version: {}", status.version());
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_store::Builder::new().build())
@@ -103,7 +144,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
-            reset_settings
+            reset_settings,
+            check_update,
+            download_and_install_update
         ])
         .setup(|app| {
             // 設定ウィンドウの取得

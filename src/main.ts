@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 
 interface Settings {
@@ -115,34 +114,21 @@ async function checkForUpdates(): Promise<void> {
     checkUpdateBtn.disabled = true;
     checkUpdateBtn.textContent = "チェック中...";
 
-    const update = await check();
+    const newVersion = await invoke<string | null>("check_update");
 
-    if (update?.available) {
+    if (newVersion) {
       const shouldUpdate = confirm(
-        `新しいバージョン ${update.version} が利用可能です。\n` +
-        `現在のバージョン: ${update.currentVersion}\n\n` +
-        `今すぐダウンロードしてインストールしますか？`
+        `新しいバージョン ${newVersion} が利用可能です。\n\n` +
+        `今すぐダウンロードしてインストールしますか？\n` +
+        `（ダウンロード後、アプリが自動的に再起動します）`
       );
 
       if (shouldUpdate) {
         checkUpdateBtn.textContent = "ダウンロード中...";
 
-        await update.downloadAndInstall((event) => {
-          switch (event.event) {
-            case "Started":
-              console.log(`ダウンロード開始`);
-              checkUpdateBtn.textContent = `ダウンロード中...`;
-              break;
-            case "Progress":
-              console.log(`ダウンロード進行中: ${event.data.chunkLength} bytes`);
-              break;
-            case "Finished":
-              console.log("ダウンロード完了");
-              break;
-          }
-        });
+        await invoke("download_and_install_update");
 
-        showToast("更新をインストールしました。アプリを再起動します...");
+        showToast("更新が完了しました。アプリを再起動します...");
         setTimeout(async () => {
           await relaunch();
         }, 1500);
@@ -152,7 +138,7 @@ async function checkForUpdates(): Promise<void> {
     }
   } catch (error) {
     console.error("更新チェックに失敗しました:", error);
-    showToast("更新チェックに失敗しました", true);
+    showToast(`更新チェックに失敗しました: ${error}`, true);
   } finally {
     checkUpdateBtn.disabled = false;
     checkUpdateBtn.textContent = "更新を確認";
