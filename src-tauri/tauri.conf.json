@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "tauri-first-app",
-  "version": "0.1.3",
+  "version": "0.1.2",
   "identifier": "com.choco.tauri-first-app",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -42,7 +42,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDREOTAyRTk3NjczRUY0QUMKUldTczlENW5seTZRVFpDeVY4UWROVENTL1MwY3B0QW5kWSs0b2FWN3Q0SGd3VG1MUktRdjBTSHQK",
       "endpoints": [
-        "https://github.com/{{owner}}/{{repo}}/releases/latest/download/latest.json"
+        "https://github.com/fnc765/tauri-first-app/releases/latest/download/latest.json"
       ]
     }
   }
