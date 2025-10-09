@@ -47,12 +47,13 @@
 2. **TAURI_SIGNING_PRIVATE_KEY_PASSWORD**（パスワードを設定した場合のみ）
    - 鍵生成時にパスワードを設定しなかった場合は、このシークレットは不要です
 
-### ステップ2: tauri.conf.jsonの更新
+### ステップ2: tauri.conf.jsonの確認
 
-`endpoints`の`{{owner}}`と`{{repo}}`は自動で置き換わりますが、手動で設定する場合：
+updater設定とバージョン管理：
 
 ```json
 {
+  // versionフィールドは削除済み - Cargo.tomlから自動取得
   "plugins": {
     "updater": {
       "endpoints": [
@@ -63,13 +64,16 @@
 }
 ```
 
+> **ポイント**: `tauri.conf.json`に`version`フィールドがない場合、Tauriは自動的に`Cargo.toml`のバージョンを使用します。これにより、バージョン管理が一元化されます。
+
 ### ステップ3: リリースの作成
 
 1. **バージョンの更新**
-   以下のファイルのバージョン番号を統一して更新：
-   - `src-tauri/Cargo.toml` → `version = "0.2.0"`
-   - `src-tauri/tauri.conf.json` → `"version": "0.2.0"`
-   - `package.json` → `"version": "0.2.0"`
+   以下のファイルのバージョン番号を更新：
+   - `src-tauri/Cargo.toml` → `version = "0.2.0"`（**メインのバージョン管理**）
+   - `package.json` → `"version": "0.2.0"`（開発ツール用）
+
+   > **注意**: `tauri.conf.json`の`version`フィールドは削除されており、`Cargo.toml`のバージョンが自動的に使用されます。
 
 2. **コミットとタグの作成**
    ```bash

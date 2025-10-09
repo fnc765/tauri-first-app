@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { getVersion } from "@tauri-apps/api/app";
 
 interface Settings {
   vrchatFolder: string;
@@ -18,6 +19,7 @@ let saveBtn: HTMLButtonElement;
 let closeBtn: HTMLButtonElement;
 let resetBtn: HTMLButtonElement;
 let checkUpdateBtn: HTMLButtonElement;
+let appVersionElement: HTMLParagraphElement;
 
 // 設定の読み込み
 async function loadSettings(): Promise<void> {
@@ -145,6 +147,17 @@ async function checkForUpdates(): Promise<void> {
   }
 }
 
+// バージョン表示の更新
+async function updateVersionDisplay(): Promise<void> {
+  try {
+    const version = await getVersion();
+    appVersionElement.textContent = `Version ${version}`;
+  } catch (error) {
+    console.error("バージョン取得に失敗しました:", error);
+    appVersionElement.textContent = "Version 不明";
+  }
+}
+
 // 初期化
 window.addEventListener("DOMContentLoaded", () => {
   // DOM要素の取得
@@ -156,6 +169,7 @@ window.addEventListener("DOMContentLoaded", () => {
   closeBtn = document.querySelector("#close-btn")!;
   resetBtn = document.querySelector("#reset-btn")!;
   checkUpdateBtn = document.querySelector("#check-update-btn")!;
+  appVersionElement = document.querySelector("#app-version")!;
 
   // イベントリスナーの設定
   selectFolderBtn.addEventListener("click", selectFolder);
@@ -166,6 +180,9 @@ window.addEventListener("DOMContentLoaded", () => {
 
   // 右クリックメニューを無効化
   document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // バージョン表示の更新
+  updateVersionDisplay();
 
   // 設定の読み込み
   loadSettings();
