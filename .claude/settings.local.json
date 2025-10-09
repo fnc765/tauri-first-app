@@ -1,11 +1,31 @@
 {
   "permissions": {
     "allow": [
-      "Bash(pnpm tauri:*)",
-      "Bash(pnpm add:*)",
-      "Bash(timeout:*)",
+      "Bash(Where-Object { $_ullName -notmatch 'node_modules' })",
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "WebFetch(domain:thatgurjot.com)",
+      "Bash(cd $env:USERPROFILE.tauri)",
+      "Bash(pnpm:*)",
+      "Bash(Get-ChildItem -Path .github -Recurse -Force -ErrorAction SilentlyContinue)",
+      "Bash(git push:*)",
+      "Bash(git tag:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(gh release:*)",
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$(cat <<''EOF''\nRelease v0.1.3\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\")",
+      "WebFetch(domain:release-assets.githubusercontent.com)",
+      "Bash(git commit -m \"$(cat <<''EOF''\ndocs: CLAUDE.mdを追加し、updater設定を修正\n\n- CLAUDE.mdを追加: プロジェクトアーキテクチャとコマンドを文書化\n- updater endpoint: プレースホルダーを実URLに変更（開発モードでの更新チェック対応）\n- バージョンを0.1.2に戻す: 更新検知機能のテスト用\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\")",
+      "WebSearch",
+      "WebFetch(domain:v2.tauri.app)",
+      "Bash(cd:*)",
       "Bash(cargo:*)",
-      "Bash(git add:*)"
+      "Bash(Select-Object -Last 50)",
+      "Bash(git commit -m \"$(cat <<''EOF''\nfeat: ポータブルEXE自動更新システムに移行\n\n- tauri-plugin-updaterからself_updateクレートに移行\n- インストーラー不要のポータブルEXE更新を実装\n- GitHub Actionsでポータブル版ZIP配布に対応\n- バージョンを0.1.3に更新\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\")",
+      "Bash(gh run list:*)",
+      "Bash(Get-Process -Name \"tauri-first-app\" -ErrorAction SilentlyContinue)",
+      "Bash(Stop-Process -Force)",
+      "Bash(curl:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
     "ask": []

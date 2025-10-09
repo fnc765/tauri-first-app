@@ -94,40 +94,67 @@ async fn reset_settings(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn check_update() -> Result<Option<String>, String> {
     let current_version = cargo_crate_version!();
+    println!("現在のバージョン: {}", current_version);
 
-    let releases = self_update::backends::github::ReleaseList::configure()
-        .repo_owner("fnc765")
-        .repo_name("tauri-first-app")
+    // reqwestを使って非同期でGitHub APIを呼び出す
+    let client = reqwest::Client::builder()
+        .user_agent("tauri-first-app")
         .build()
-        .map_err(|e| format!("Failed to configure release list: {}", e))?
-        .fetch()
-        .map_err(|e| format!("Failed to fetch releases: {}", e))?;
+        .map_err(|e| format!("HTTPクライアントの作成に失敗: {}", e))?;
 
-    if let Some(latest) = releases.first() {
-        let latest_version = latest.version.trim_start_matches('v');
+    let url = "https://api.github.com/repos/fnc765/tauri-first-app/releases/latest";
+    println!("GitHub APIを呼び出し中: {}", url);
+
+    let response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("GitHubへのリクエストに失敗: {}", e))?;
+
+    println!("レスポンスステータス: {}", response.status());
+
+    let release: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|e| format!("JSONのパースに失敗: {}", e))?;
+
+    if let Some(tag_name) = release["tag_name"].as_str() {
+        let latest_version = tag_name.trim_start_matches('v');
+        println!("最新バージョン: {} (現在: {})", latest_version, current_version);
+
         if latest_version != current_version {
+            println!("新しいバージョンを検出!");
             return Ok(Some(latest_version.to_string()));
         }
     }
 
+    println!("最新バージョンを使用中");
     Ok(None)
 }
 
 // アップデートのダウンロードとインストール
 #[tauri::command]
 async fn download_and_install_update() -> Result<(), String> {
-    let status = self_update::backends::github::Update::configure()
-        .repo_owner("fnc765")
-        .repo_name("tauri-first-app")
-        .bin_name("tauri-first-app.exe")
-        .current_version(cargo_crate_version!())
-        .build()
-        .map_err(|e| format!("Failed to configure updater: {}", e))?
-        .update()
-        .map_err(|e| format!("Failed to update: {}", e))?;
+    // ブロッキング操作を別スレッドで実行
+    tauri::async_runtime::spawn_blocking(|| {
+        let status = self_update::backends::github::Update::configure()
+            .repo_owner("fnc765")
+            .repo_name("tauri-first-app")
+            .bin_name("tauri-first-app.exe")
+            .target("x86_64-pc-windows-msvc")
+            .bin_path_in_archive("tauri-first-app.exe")
+            .current_version(cargo_crate_version!())
+            .no_confirm(true)
+            .build()
+            .map_err(|e| format!("アップデーターの設定に失敗: {}", e))?
+            .update()
+            .map_err(|e| format!("アップデートに失敗: {}", e))?;
 
-    println!("Updated to version: {}", status.version());
-    Ok(())
+        println!("バージョン {} に更新しました", status.version());
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("タスク実行エラー: {}", e))?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

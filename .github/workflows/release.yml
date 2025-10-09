@@ -41,7 +41,7 @@ jobs:
             このリリースの変更内容については[CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)を参照してください。
 
             ## インストール方法
-            - **ポータブル版**: `tauri-first-app-portable.zip` をダウンロードして解凍し、`tauri-first-app.exe` を実行してください
+            - **ポータブル版**: `tauri-first-app-__VERSION__-x86_64-pc-windows-msvc.zip` をダウンロードして解凍し、`tauri-first-app.exe` を実行してください（自動更新対応）
             - **インストーラー版**: `.msi` ファイルをダウンロードしてインストールしてください
 
             ## 注意事項
@@ -55,10 +55,12 @@ jobs:
       - name: Create portable ZIP
         run: |
           cd src-tauri/target/release
-          Compress-Archive -Path tauri-first-app.exe -DestinationPath ../../../tauri-first-app-portable.zip -Force
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          Compress-Archive -Path tauri-first-app.exe -DestinationPath "../../../tauri-first-app-$version-x86_64-pc-windows-msvc.zip" -Force
 
       - name: Upload portable ZIP to release
         run: |
-          gh release upload ${{ github.ref_name }} tauri-first-app-portable.zip --clobber
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          gh release upload ${{ github.ref_name }} "tauri-first-app-$version-x86_64-pc-windows-msvc.zip" --clobber
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
