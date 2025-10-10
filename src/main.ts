@@ -138,7 +138,7 @@ async function checkForUpdates(): Promise<void> {
         `今すぐダウンロードしてインストールしますか？\n` +
         `（ダウンロード後、アプリが自動的に再起動します）`,
         {
-          title: "アップデートの確認",
+          title: "VRChat Image Manager - アップデートの確認",
           kind: "info"
         }
       );
@@ -177,6 +177,35 @@ async function checkForUpdates(): Promise<void> {
   }
 }
 
+// 起動時の自動更新チェック（トースト通知を使用）
+async function checkForUpdatesOnStartup(): Promise<void> {
+  try {
+    console.log("起動時の自動更新チェックを開始...");
+    const newVersion = await invoke<string | null>("check_update");
+
+    if (newVersion) {
+      console.log("新しいバージョンを検出:", newVersion);
+
+      // トースト通知で更新を通知
+      try {
+        await invoke("send_custom_notification", {
+          title: "VRChat Image Manager",
+          body: `新しいバージョン ${newVersion} が利用可能です。\n設定画面から手動で更新してください。`
+        });
+      } catch (error) {
+        console.error("トースト通知の送信に失敗:", error);
+        // フォールバック：トーストが失敗した場合はアプリ内トーストを表示
+        showToast(`新しいバージョン ${newVersion} が利用可能です`);
+      }
+    } else {
+      console.log("最新バージョンを使用中");
+    }
+  } catch (error) {
+    console.error("起動時の更新チェックに失敗しました:", error);
+    // 起動時のチェックはサイレントに失敗させる（トーストを表示しない）
+  }
+}
+
 // バージョン表示の更新
 async function updateVersionDisplay(): Promise<void> {
   try {
@@ -189,7 +218,7 @@ async function updateVersionDisplay(): Promise<void> {
 }
 
 // 初期化
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", async () => {
   // DOM要素の取得
   vrchatFolderInput = document.querySelector("#vrchat-folder")!;
   selectFolderBtn = document.querySelector("#select-folder-btn")!;
@@ -215,5 +244,10 @@ window.addEventListener("DOMContentLoaded", () => {
   updateVersionDisplay();
 
   // 設定の読み込み
-  loadSettings();
+  await loadSettings();
+
+  // 起動時の自動更新チェック（設定が有効な場合のみ）
+  if (checkUpdatesCheckbox.checked) {
+    checkForUpdatesOnStartup();
+  }
 });

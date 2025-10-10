@@ -9,6 +9,7 @@
     "main"
   ],
   "permissions": [
-    "process:allow-restart"
+    "process:allow-restart",
+    "notification:default"
   ]
 }

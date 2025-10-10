@@ -8,6 +8,12 @@ use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
 use tauri_plugin_store::StoreExt;
 use self_update::cargo_crate_version;
 
+#[cfg(target_os = "windows")]
+use winreg::{enums::*, RegKey};
+
+#[cfg(target_os = "windows")]
+use tauri_winrt_notification::Toast;
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct Settings {
@@ -157,9 +163,113 @@ async fn download_and_install_update() -> Result<(), String> {
     .map_err(|e| format!("タスク実行エラー: {}", e))?
 }
 
+// カスタム通知を送信（Windows専用、カスタムAUMIDを使用）
+#[tauri::command]
+#[cfg(target_os = "windows")]
+fn send_custom_notification(title: String, body: String) -> Result<(), String> {
+    const AUMID: &str = "com.vrchat-image-manager";
+
+    Toast::new(AUMID)
+        .title(&title)
+        .text1(&body)
+        .show()
+        .map_err(|e| format!("通知の送信に失敗: {}", e))?;
+
+    Ok(())
+}
+
+#[tauri::command]
+#[cfg(not(target_os = "windows"))]
+fn send_custom_notification(_title: String, _body: String) -> Result<(), String> {
+    Err("この機能はWindows専用です".to_string())
+}
+
+// レジストリ管理：通知用のAppUserModelIDを登録
+#[cfg(target_os = "windows")]
+fn register_notification_aumid() -> Result<(), String> {
+    const AUMID: &str = "com.vrchat-image-manager";
+    const APP_NAME: &str = "VRChat Image Manager";
+
+    println!("レジストリに通知用のAUMIDを登録中...");
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+
+    // 1. PushNotifications/Backup キーを作成
+    let push_path = format!(r"Software\Microsoft\Windows\CurrentVersion\PushNotifications\Backup\{}", AUMID);
+    let (push_key, _) = hkcu
+        .create_subkey(&push_path)
+        .map_err(|e| format!("PushNotificationsキーの作成に失敗: {}", e))?;
+
+    push_key
+        .set_value("appType", &"app:desktop")
+        .map_err(|e| format!("appTypeの設定に失敗: {}", e))?;
+    push_key
+        .set_value("Setting", &"s:banner,s:toast,s:audio,c:toast,c:ringing")
+        .map_err(|e| format!("Settingの設定に失敗: {}", e))?;
+    push_key
+        .set_value("wnsId", &"NonImmersivePackage")
+        .map_err(|e| format!("wnsIdの設定に失敗: {}", e))?;
+
+    // 2. AppUserModelId キーを作成
+    let aumid_path = format!(r"SOFTWARE\Classes\AppUserModelId\{}", AUMID);
+    let (aumid_key, _) = hkcu
+        .create_subkey(&aumid_path)
+        .map_err(|e| format!("AppUserModelIdキーの作成に失敗: {}", e))?;
+
+    aumid_key
+        .set_value("DisplayName", &APP_NAME)
+        .map_err(|e| format!("DisplayNameの設定に失敗: {}", e))?;
+
+    // CustomActivatorにランダムなGUIDを設定（通知センターに履歴を残すため）
+    aumid_key
+        .set_value("CustomActivator", &"{4742f671-9672-4857-9d6e-5857964f6b66}")
+        .map_err(|e| format!("CustomActivatorの設定に失敗: {}", e))?;
+
+    println!("AUMIDの登録が完了しました");
+    Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn register_notification_aumid() -> Result<(), String> {
+    Ok(()) // Windows以外では何もしない
+}
+
+// レジストリ管理：通知用のAppUserModelIDを削除
+#[cfg(target_os = "windows")]
+fn unregister_notification_aumid() -> Result<(), String> {
+    const AUMID: &str = "com.vrchat-image-manager";
+
+    println!("レジストリから通知用のAUMIDを削除中...");
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+
+    // 1. PushNotifications/Backup キーを削除
+    let push_path = format!(r"Software\Microsoft\Windows\CurrentVersion\PushNotifications\Backup\{}", AUMID);
+    match hkcu.delete_subkey_all(&push_path) {
+        Ok(_) => println!("PushNotificationsキーを削除しました"),
+        Err(e) => println!("PushNotificationsキーの削除に失敗（既に存在しない可能性）: {}", e),
+    }
+
+    // 2. AppUserModelId キーを削除
+    let aumid_path = format!(r"SOFTWARE\Classes\AppUserModelId\{}", AUMID);
+    match hkcu.delete_subkey_all(&aumid_path) {
+        Ok(_) => println!("AppUserModelIdキーを削除しました"),
+        Err(e) => println!("AppUserModelIdキーの削除に失敗（既に存在しない可能性）: {}", e),
+    }
+
+    println!("AUMIDの削除が完了しました");
+    Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn unregister_notification_aumid() -> Result<(), String> {
+    Ok(()) // Windows以外では何もしない
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -173,9 +283,16 @@ pub fn run() {
             save_settings,
             reset_settings,
             check_update,
-            download_and_install_update
+            download_and_install_update,
+            send_custom_notification
         ])
         .setup(|app| {
+            // 起動時にレジストリを登録（クリーンアップしてから再登録）
+            let _ = unregister_notification_aumid(); // 前回の残骸を削除
+            if let Err(e) = register_notification_aumid() {
+                eprintln!("レジストリの登録に失敗しました: {}", e);
+            }
+
             // 設定ウィンドウの取得
             let settings_window = app.get_webview_window("main").unwrap();
 
@@ -199,6 +316,8 @@ pub fn run() {
                         }
                     }
                     "quit" => {
+                        // 終了時にレジストリをクリーンアップ
+                        let _ = unregister_notification_aumid();
                         app.exit(0);
                     }
                     _ => {}

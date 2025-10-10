@@ -1,6 +1,6 @@
 [package]
 name = "tauri-first-app"
-version = "0.1.5"
+version = "0.1.4"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -28,4 +28,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 self_update = { version = "0.41", default-features = false, features = ["archive-zip", "compression-zip-deflate", "rustls"] }
 reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+tauri-plugin-notification = "2.3.1"
+winreg = "0.55.0"
+tauri-winrt-notification = "0.7.2"
 
