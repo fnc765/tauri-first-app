@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
@@ -70,7 +70,15 @@ async function selectFolder(): Promise<void> {
 
 // 設定のリセット
 async function resetSettings(): Promise<void> {
-  if (!confirm("すべての設定をリセットしますか？")) {
+  const shouldReset = await ask(
+    "すべての設定をリセットしますか？",
+    {
+      title: "設定のリセット",
+      kind: "warning"
+    }
+  );
+
+  if (!shouldReset) {
     return;
   }
 
@@ -118,22 +126,45 @@ async function checkForUpdates(): Promise<void> {
 
     const newVersion = await invoke<string | null>("check_update");
 
+    // まずボタンを元に戻す（ダイアログ表示時にUIが固まらないように）
+    checkUpdateBtn.disabled = false;
+    checkUpdateBtn.textContent = "更新を確認";
+
     if (newVersion) {
-      const shouldUpdate = confirm(
+      console.log("新しいバージョンを検出:", newVersion);
+      // 確認ダイアログを表示
+      const shouldUpdate = await ask(
         `新しいバージョン ${newVersion} が利用可能です。\n\n` +
         `今すぐダウンロードしてインストールしますか？\n` +
-        `（ダウンロード後、アプリが自動的に再起動します）`
+        `（ダウンロード後、アプリが自動的に再起動します）`,
+        {
+          title: "アップデートの確認",
+          kind: "info"
+        }
       );
+      console.log("ユーザーの選択:", shouldUpdate);
 
       if (shouldUpdate) {
+        // ユーザーが承認した場合のみダウンロード開始
+        checkUpdateBtn.disabled = true;
         checkUpdateBtn.textContent = "ダウンロード中...";
 
-        await invoke("download_and_install_update");
+        try {
+          await invoke("download_and_install_update");
 
-        showToast("更新が完了しました。アプリを再起動します...");
-        setTimeout(async () => {
-          await relaunch();
-        }, 1500);
+          showToast("更新が完了しました。アプリを再起動します...");
+          setTimeout(async () => {
+            await relaunch();
+          }, 1500);
+        } catch (error) {
+          console.error("アップデートに失敗しました:", error);
+          showToast(`アップデートに失敗しました: ${error}`, true);
+          checkUpdateBtn.disabled = false;
+          checkUpdateBtn.textContent = "更新を確認";
+        }
+      } else {
+        // ユーザーがキャンセルした場合
+        showToast("アップデートをキャンセルしました");
       }
     } else {
       showToast("最新バージョンを使用しています");
@@ -141,7 +172,6 @@ async function checkForUpdates(): Promise<void> {
   } catch (error) {
     console.error("更新チェックに失敗しました:", error);
     showToast(`更新チェックに失敗しました: ${error}`, true);
-  } finally {
     checkUpdateBtn.disabled = false;
     checkUpdateBtn.textContent = "更新を確認";
   }
