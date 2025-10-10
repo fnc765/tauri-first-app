@@ -164,11 +164,15 @@ async fn download_and_install_update() -> Result<(), String> {
 }
 
 // カスタム通知を送信（Windows専用、カスタムAUMIDを使用）
+// 注意: tauri-winrt-notificationの制限により、通知のクリックイベントは
+// COMアクティベーターの完全な実装が必要なため、現在は機能しません。
+// 代わりに、ユーザーにシステムトレイから設定を開くよう案内しています。
 #[tauri::command]
 #[cfg(target_os = "windows")]
 fn send_custom_notification(title: String, body: String) -> Result<(), String> {
     const AUMID: &str = "com.vrchat-image-manager";
 
+    // シンプルなトースト通知を表示
     Toast::new(AUMID)
         .title(&title)
         .text1(&body)
@@ -219,11 +223,6 @@ fn register_notification_aumid() -> Result<(), String> {
     aumid_key
         .set_value("DisplayName", &APP_NAME)
         .map_err(|e| format!("DisplayNameの設定に失敗: {}", e))?;
-
-    // CustomActivatorにランダムなGUIDを設定（通知センターに履歴を残すため）
-    aumid_key
-        .set_value("CustomActivator", &"{4742f671-9672-4857-9d6e-5857964f6b66}")
-        .map_err(|e| format!("CustomActivatorの設定に失敗: {}", e))?;
 
     println!("AUMIDの登録が完了しました");
     Ok(())

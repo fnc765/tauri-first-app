@@ -21,6 +21,9 @@ let resetBtn: HTMLButtonElement;
 let checkUpdateBtn: HTMLButtonElement;
 let appVersionElement: HTMLParagraphElement;
 
+// 起動時に検出された新バージョン情報を保持
+let detectedNewVersion: string | null = null;
+
 // 設定の読み込み
 async function loadSettings(): Promise<void> {
   try {
@@ -132,6 +135,11 @@ async function checkForUpdates(): Promise<void> {
 
     if (newVersion) {
       console.log("新しいバージョンを検出:", newVersion);
+
+      // 検出されたバージョンを保存してUIを更新
+      detectedNewVersion = newVersion;
+      updateVersionDisplay();
+
       // 確認ダイアログを表示
       const shouldUpdate = await ask(
         `新しいバージョン ${newVersion} が利用可能です。\n\n` +
@@ -167,6 +175,9 @@ async function checkForUpdates(): Promise<void> {
         showToast("アップデートをキャンセルしました");
       }
     } else {
+      // 最新バージョンを使用している場合、保存されているバージョン情報をクリア
+      detectedNewVersion = null;
+      updateVersionDisplay();
       showToast("最新バージョンを使用しています");
     }
   } catch (error) {
@@ -186,11 +197,14 @@ async function checkForUpdatesOnStartup(): Promise<void> {
     if (newVersion) {
       console.log("新しいバージョンを検出:", newVersion);
 
-      // トースト通知で更新を通知
+      // 検出されたバージョンをグローバル変数に保存
+      detectedNewVersion = newVersion;
+
+      // トースト通知で更新を通知（システムトレイから設定を開くよう案内）
       try {
         await invoke("send_custom_notification", {
-          title: "VRChat Image Manager",
-          body: `新しいバージョン ${newVersion} が利用可能です。\n設定画面から手動で更新してください。`
+          title: "VRChat Image Manager - アップデート",
+          body: `新しいバージョン ${newVersion} が利用可能です。\nシステムトレイアイコンをクリックして設定画面から更新してください。`
         });
       } catch (error) {
         console.error("トースト通知の送信に失敗:", error);
@@ -210,7 +224,13 @@ async function checkForUpdatesOnStartup(): Promise<void> {
 async function updateVersionDisplay(): Promise<void> {
   try {
     const version = await getVersion();
-    appVersionElement.textContent = `Version ${version}`;
+
+    // 新バージョンが検出されている場合は通知を表示
+    if (detectedNewVersion) {
+      appVersionElement.innerHTML = `Version ${version} <span style="color: var(--color-primary); font-weight: bold;">(v${detectedNewVersion} 利用可能)</span>`;
+    } else {
+      appVersionElement.textContent = `Version ${version}`;
+    }
   } catch (error) {
     console.error("バージョン取得に失敗しました:", error);
     appVersionElement.textContent = "Version 不明";
@@ -250,4 +270,10 @@ window.addEventListener("DOMContentLoaded", async () => {
   if (checkUpdatesCheckbox.checked) {
     checkForUpdatesOnStartup();
   }
+
+  // ウィンドウが表示されるたびにバージョン表示を更新
+  const currentWindow = getCurrentWindow();
+  await currentWindow.listen("tauri://focus", () => {
+    updateVersionDisplay();
+  });
 });
